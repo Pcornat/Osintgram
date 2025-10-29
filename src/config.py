@@ -1,12 +1,12 @@
-import os
 import configparser
+import os
 import sys
 
 from src import printcolors as pc
 
 try:
-    config = configparser.ConfigParser(interpolation=None)
-    config.read("config/credentials.ini")
+    _config = configparser.ConfigParser(interpolation=None)
+    _config.read("config/credentials.ini")
 except FileNotFoundError:
     pc.printout('Error: file "config/credentials.ini" not found!\n', pc.RED)
     sys.exit(0)
@@ -14,34 +14,56 @@ except Exception as e:
     pc.printout("Error: {}\n".format(e), pc.RED)
     sys.exit(0)
 
-def getUsername():
+
+def get_username() -> str:
+    """
+
+    :return:
+    """
     try:
+        username = _config["Credentials"]["username"]
 
-        username = config["Credentials"]["username"]
-
-        if username == '':
-            pc.printout('Error: "username" field cannot be blank in "config/credentials.ini"\n', pc.RED)
+        if len(username) == 0:
+            pc.printout(
+                'Error: "username" field cannot be blank in "config/credentials.ini"\n',
+                pc.RED,
+            )
             sys.exit(0)
 
         return username
     except KeyError:
-        pc.printout('Error: missing "username" field in "config/credentials.ini"\n', pc.RED)
+        pc.printout(
+            'Error: missing "username" field in "config/credentials.ini"\n', pc.RED
+        )
         sys.exit(0)
 
-def getPassword():
+
+def get_password() -> str:
+    """
+
+    :return:
+    """
     try:
+        password = _config["Credentials"]["password"]
 
-        password = config["Credentials"]["password"]
-
-        if password == '':
-            pc.printout('Error: "password" field cannot be blank in "config/credentials.ini"\n', pc.RED)
+        if len(password) == 0:
+            pc.printout(
+                'Error: "password" field cannot be blank in "config/credentials.ini"\n',
+                pc.RED,
+            )
             sys.exit(0)
 
         return password
     except KeyError:
-        pc.printout('Error: missing "password" field in "config/credentials.ini"\n', pc.RED)
+        pc.printout(
+            'Error: missing "password" field in "config/credentials.ini"\n', pc.RED
+        )
         sys.exit(0)
 
 
-def getHikerToken():
-    return config["Credentials"].get("hikerapi_token") or os.getenv("HIKERAPI_TOKEN")
+def get_hiker_token() -> str | None:
+    """
+
+    :return:
+    """
+    return _config["Credentials"].get("hikerapi_token") or os.getenv("HIKERAPI_TOKEN")
