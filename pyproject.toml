@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools", "setuptools-scm[toml]"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Osintgram"
+authors = [
+    { name = "Datalux" },
+]
+requires-python = ">=3.11"
+dependencies = [
+    "requests-toolbelt==0.9.1",
+    "geopy>=2.0.0",
+    "prettytable==0.7.2",
+    "instagram-private-api==1.6.0",
+    "gnureadline>=8.0.0; platform_system != \"Windows\"",
+    "pyreadline==2.1; platform_system == \"Windows\"",
+    "hikerapi==1.7.1",
+]
+dynamic = ["version"]
+
+[tool.setuptools_scm]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+exclude = ["tests"]
+
+[project.optional-dependencies]
+tests = [
+    "coverage",
+    "pytest",
+    "pytest-cov",
+]
+dev = [
+    "mypy",
+    "ruff",
+    "pre-commit",
+    "isort"
+]
+
+[tool.pytest.ini_options]
+addopts = [
+    "--import-mode=importlib"
+]
+
+[tool.isort]
+profile = "black"
+
+[tool.ruff]
+fix = true
+extend-exclude = ["**/__pycache__/", "build", "*.egg-info"]
+required-version = ">=0.3.3"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+pretty = true
