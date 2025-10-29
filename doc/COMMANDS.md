@@ -15,7 +15,7 @@
 - photodes        Get description of target's photos
 - photos          Download user's photos in output folder
 - propic          Download user's profile picture
-- stories         Download user's stories  
+- stories         Download user's stories
 - tagged          Get list of users tagged by target
 - wcommented      Get a list of user who commented target's photos
 - wtagged         Get a list of user who tagged target
@@ -25,7 +25,7 @@
 Return a list with address (GPS) tagged by target in his photos.
 The list has post, address and date fields.
 
-### captions 
+### captions
 Return a list of all captions used by target in his photos.
 
 ### comments
@@ -101,7 +101,7 @@ Return a list with the description of the content of target's photos
 
 ### photos
 Download all target's photos in output folder.
-When you run the command, script ask you how many photos you want to download. 
+When you run the command, script ask you how many photos you want to download.
 Type ENTER to download all photos available or type a number to choose how many photos you want download.
 ```
 Run a command: photos
@@ -122,5 +122,3 @@ Return a list of users who commented target's photos sorted by number of comment
 
 ## wtagged
 Return a list of users who tagged target sorted by number of photos
-
-

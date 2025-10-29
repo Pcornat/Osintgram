@@ -40,7 +40,7 @@ Osintgram offers an interactive shell to perform analysis on Instagram account o
 - photodes        Get description of target's photos
 - photos          Download user's photos in output folder
 - propic          Download user's profile picture
-- stories         Download user's stories  
+- stories         Download user's stories
 - tagged          Get list of users tagged by target
 - wcommented      Get a list of user who commented target's photos
 - wtagged         Get a list of user who tagged target
@@ -74,7 +74,7 @@ You can find detailed commands usage [here](doc/COMMANDS.md).
 4. Load the virtual environment
    - On Windows Powershell: `.\venv\Scripts\activate.ps1`
    - On Linux and Git Bash: `source venv/bin/activate`
-  
+
 5. Run `pip install -r requirements.txt`
 
 6. Open the `credentials.ini` file in the `config` folder and write your Instagram account username and password in the corresponding fields. Or use `hikerapi_token` from https://hikerapi.com/tokens (first 100 requests are free after registration and confirmation of your tg)
@@ -86,7 +86,7 @@ You can find detailed commands usage [here](doc/COMMANDS.md).
     * As an interactive prompt `python3 main.py <target username>`
     * Or execute your command straight away `python3 main.py <target username> --command <command>`
     * Or execute using HikerAPI token via env `HIKERAPI_TOKEN=<hikerapi token> python3 main.py <target username> -c <command>`
-    
+
 ### Use Osintgram v2 (beta)
 You can use Osintgram2 beta just switching to `v2` [branch](https://github.com/Datalux/Osintgram/tree/v2).
 The v2 has some improvements and is faster with a new command execution interface. Try it just running `git checkout v2`.

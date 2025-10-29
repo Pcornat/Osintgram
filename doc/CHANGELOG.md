@@ -2,7 +2,7 @@
 
 ## [1.3](https://github.com/Datalux/Osintgram/releases/tag/1.3)
 **Enhancements**
-- Artwork refactoring (#149) 
+- Artwork refactoring (#149)
 - Added command line mode (#155)
 - Added output limiter (#201)
 
@@ -18,13 +18,13 @@
 - Added virtual environment (#126)
 - Removed some typos (#129, #118)
 - Added new configuration (#125)
-- Added new `commentdata` command (#131) 
-- Added Docker support (#141) 
+- Added new `commentdata` command (#131)
+- Added Docker support (#141)
 
 
 **Bug fixes**
 - Fix bug  #138 (fc2a6be)
-- SSL certificate error (#136) 
+- SSL certificate error (#136)
 
 
 ## [1.1](https://github.com/Datalux/Osintgram/releases/tag/1.1)
@@ -84,7 +84,7 @@
 ## [0.7](https://github.com/Datalux/Osintgram/releases/tag/0.7)
 
 **Enhancements**
-- banner now show target ID (#30) 
+- banner now show target ID (#30)
 - persistent login (#33)
 - error handler (85e390b)
 - added CTRL+C handler (c2c3c3e)
@@ -148,6 +148,4 @@
 
 ## 0.1
 
-**Initial release** 
-
-
+**Initial release**
