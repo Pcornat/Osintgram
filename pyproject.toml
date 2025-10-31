@@ -59,3 +59,13 @@ docstring-code-format = true
 python_version = "3.13"
 strict = true
 pretty = true
+
+[[tool.mypy.overrides]]
+module = [
+    "geopy.geocoders",
+    "hikerapi",
+    "prettytable",
+    "gnureadline",
+    "pyreadline"
+]
+ignore_missing_imports = true
