@@ -1,50 +1,61 @@
+import codecs
 import datetime
 import json
+import ssl
 import sys
 import urllib
-import codecs
+import urllib.request
 from pathlib import Path
-
-import ssl
-
-ssl._create_default_https_context = ssl._create_unverified_context
+from typing import Any, Callable
 
 from geopy.geocoders import Nominatim
 from hikerapi import Client as AppClient
-from hikerapi import __version__ as hk
-
 from prettytable import PrettyTable
 
-from src import printcolors as pc
 from src import config
+from src import printcolors as pc
+
+ssl._create_default_https_context = ssl._create_unverified_context  # type: ignore[assignment]
 
 
 class HikerCLI:
-    api = None
+    """
+    Class to use hiker API
+    """
+
+    api: AppClient
     api2 = None
     geolocator = Nominatim(user_agent="http")
-    user_id = None
-    target_id = None
-    is_private = True
-    following = False
-    target = ""
-    writeFile = False
-    jsonDump = False
-    cli_mode = False
+    user_id: str | None = None
+    target_id: str | None = None
+    is_private: bool = True
+    following: bool = False
+    target: str = ""
+    writeFile: bool = False
+    jsonDump: bool = False
+    cli_mode: bool = False
     output_dir = "output"
 
-    def __init__(self, target, is_file, is_json, is_cli, output_dir, clear_cookies):
+    def __init__(
+        self,
+        target: str,
+        is_file: bool,
+        is_json: bool,
+        is_cli: bool,
+        output_dir: str,
+        clear_cookies: bool,
+    ) -> None:
         self.output_dir = output_dir or self.output_dir
-        access_key = config.getHikerToken()
+        access_key = config.get_hiker_token()
         self.cli_mode = is_cli
         if not is_cli:
             print("\nConnect to HikerAPI...")
         self.api = AppClient(token=access_key)
-        self.setTarget(target)
+        self.set_target(target)
         self.writeFile = is_file
         self.jsonDump = is_json
 
-    def setTarget(self, target):
+    def set_target(self, target: str) -> None:
         self.target = target
         self.user = self.get_user(target)
         self.target_id = self.user["pk"]
@@ -53,7 +64,7 @@ class HikerCLI:
         self.output_dir = self.output_dir + "/" + str(self.target)
         Path(self.output_dir).mkdir(parents=True, exist_ok=True)
 
-    def __get_feed__(self, limit=-1):
+    def __get_feed__(self, limit: int = -1) -> list[Any]:
         data = []
         next_page_id = ""
         while True:
@@ -61,14 +72,12 @@ class HikerCLI:
             result = self.api.user_medias_v2(self.target_id, page_id=next_page_id)
             data.extend(result.get("response", {}).get("items", []))
             next_page_id = result.get("next_page_id")
-            if limit > -1 and len(data) >= limit:
-                break
-            if not next_page_id:
+            if -1 < limit <= len(data) or (not next_page_id):
                 break
         return data
 
-    def __get_comments__(self, media_id, limit=-1):
-        data = []
+    def __get_comments__(self, media_id: str, limit: int = -1) -> list[Any]:
+        data: list[Any] = []
         next_page_id = ""
         while True:
             pc.printout("@", pc.CYAN)
@@ -81,14 +90,12 @@ class HikerCLI:
                     return data
                 raise e
             data.extend(result.get("response", {}).get("comments", []))
-            next_page_id = result.get("next_page_id")
-            if limit > -1 and len(data) >= limit:
-                break
-            if not next_page_id:
+            next_page_id = result.get("next_page_id", "")
+            if -1 < limit <= len(data) or len(next_page_id) == 0:
                 break
         return data
 
-    def __printTargetBanner__(self):
+    def __printTargetBanner__(self) -> None:
         pc.printout("Target: ", pc.GREEN)
         pc.printout(str(self.target), pc.CYAN)
         pc.printout(" [" + str(self.target_id) + "]")
@@ -96,13 +103,21 @@ class HikerCLI:
             pc.printout(" [PRIVATE PROFILE]", pc.BLUE)
         print("\n")
 
-    def change_target(self):
+    def change_target(self) -> None:
+        """
+
+        :return:
+        """
         pc.printout("Insert new target username: ", pc.YELLOW)
         line = input()
-        self.setTarget(line)
+        self.set_target(line)
         return
 
-    def get_addrs(self):
+    def get_addrs(self) -> None:
+        """
+
+        :return:
+        """
         if self.check_private_profile():
             return
 
@@ -169,7 +184,11 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_captions(self):
+    def get_captions(self) -> None:
+        """
+
+        :return:
+        """
         if self.check_private_profile():
             return
 
@@ -181,18 +200,16 @@ class HikerCLI:
         counter = 0
 
         try:
+            item: dict[str, dict[str, str]]
             for item in data:
-                if "caption" in item:
-                    if item["caption"] is not None:
-                        text = item["caption"]["text"]
-                        captions.append(text)
-                        counter = counter + 1
-                        sys.stdout.write("\rFound %i" % counter)
-                        sys.stdout.flush()
-
+                text = item.get("caption", {}).get("text", "")
+                if len(text) != 0:
+                    captions.append(text)
+                    counter += 1
+                    sys.stdout.write("\rFound %i" % counter)
+                    sys.stdout.flush()
         except AttributeError:
             pass
-
         except KeyError:
             pass
 
@@ -201,35 +218,29 @@ class HikerCLI:
         if counter > 0:
             pc.printout("\nWoohoo! We found " + str(counter) + " captions\n", pc.GREEN)
 
-            file = None
-
             if self.writeFile:
-                file_name = self.output_dir + "/" + self.target + "_captions.txt"
-                file = open(file_name, "w")
-
-            for s in captions:
-                print(s + "\n")
-
-                if self.writeFile:
-                    file.write(s + "\n")
+                file_name = "".join(
+                    [self.output_dir, "/", self.target, "_captions.txt"]
+                )
+                with open(file_name, "w") as file:
+                    for s in captions:
+                        file.write(s + "\n")
 
             if self.jsonDump:
                 json_data["captions"] = captions
-                json_file_name = (
-                    self.output_dir + "/" + self.target + "_followings.json"
+                json_file_name = "".join(
+                    [self.output_dir, "/", self.target, "_followings.json"]
                 )
                 with open(json_file_name, "w") as f:
                     json.dump(json_data, f)
-
-            if file is not None:
-                file.close()
-
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-        return
+    def get_total_comments(self) -> None:
+        """
 
-    def get_total_comments(self):
+        :return:
+        """
         if self.check_private_profile():
             return
 
@@ -237,32 +248,39 @@ class HikerCLI:
 
         data = self.__get_feed__()
 
-        comments = [int(p["comment_count"]) for p in data]
+        comments = sorted(int(p["comment_count"]) for p in data)
         posts = len(comments)
         comments_counter = sum(comments)
-        min_ = min(comments)
-        max_ = max(comments)
+        min_ = comments[0]
+        max_ = comments[-1]
         avg = int(comments_counter / posts)
         result = f" comments in {posts} posts (min: {min_}, max: {max_}, avg: {avg})\n"
 
         if self.writeFile:
-            file_name = self.output_dir + "/" + self.target + "_comments.txt"
-            file = open(file_name, "w")
-            file.write(
-                str(comments_counter) + " comments in " + str(posts) + " posts\n"
-            )
-            file.close()
+            file_name = "".join([self.output_dir, "/", self.target, "_comments.txt"])
+            with open(file_name, "w") as file:
+                file.write(
+                    "".join(
+                        [str(comments_counter), " comments in ", str(posts), " posts\n"]
+                    )
+                )
 
         if self.jsonDump:
             json_data = {"comment_counter": comments_counter, "posts": posts}
-            json_file_name = self.output_dir + "/" + self.target + "_comments.json"
+            json_file_name = "".join(
+                [self.output_dir, "/", self.target, "_comments.json"]
+            )
             with open(json_file_name, "w") as f:
                 json.dump(json_data, f)
 
         pc.printout(str(comments_counter), pc.MAGENTA)
         pc.printout(result)
 
-    def get_comment_data(self):
+    def get_comment_data(self) -> None:
+        """
+
+        :return:
+        """
         if self.check_private_profile():
             return
 
@@ -277,7 +295,7 @@ class HikerCLI:
         t.align["Comment"] = "l"
 
         for post in data:
-            post_id = post.get("id")
+            post_id = post.get("id", "")
             comments = self.__get_comments__(post_id)
             for comment in comments:
                 comment = {
@@ -310,7 +328,7 @@ class HikerCLI:
                 f.write("\n".join(json.dumps(comment) for comment in _comments) + ",\n")
                 f.write("]} ")
 
-    def get_followers(self):
+    def get_followers(self) -> None:
         if self.check_private_profile():
             return
 
@@ -362,7 +380,7 @@ class HikerCLI:
 
         print(t)
 
-    def get_followings(self):
+    def get_followings(self) -> None:
         if self.check_private_profile():
             return
 
@@ -414,7 +432,7 @@ class HikerCLI:
 
         print(t)
 
-    def get_hashtags(self):
+    def get_hashtags(self) -> None:
         if self.check_private_profile():
             return
 
@@ -422,16 +440,16 @@ class HikerCLI:
 
         data = self.__get_feed__()
 
-        hashtags = []
+        hashtags: list[str] = []
         for post in data:
             if post["caption"] is not None:
-                caption = post["caption"]["text"]
+                caption: str = post["caption"]["text"]
                 for s in caption.split():
                     if s.startswith("#"):
                         hashtags.append(s)
 
         if len(hashtags) > 0:
-            hashtag_counter = {}
+            hashtag_counter: dict[str, int] = {}
 
             for i in hashtags:
                 if i in hashtag_counter:
@@ -454,7 +472,7 @@ class HikerCLI:
             for hashtag, v in ssort:
                 line = f"{v}. {hashtag}"
                 print(line)
-                if self.writeFile:
+                if self.writeFile and file is not None:
                     file.write(f"{line}\n")
                 if self.jsonDump:
                     hashtags_list.append(hashtag)
@@ -470,7 +488,7 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_user_info(self):
+    def get_user_info(self) -> None:
         data = self.user
         pc.printout("[ID] ", pc.GREEN)
         pc.printout(str(data["pk"]) + "\n")
@@ -544,7 +562,7 @@ class HikerCLI:
             with open(json_file_name, "w") as f:
                 json.dump(user, f)
 
-    def get_total_likes(self):
+    def get_total_likes(self) -> None:
         if self.check_private_profile():
             return
 
@@ -581,7 +599,7 @@ class HikerCLI:
         pc.printout(f"\n{like_counter}", pc.MAGENTA)
         pc.printout(result)
 
-    def get_media_type(self):
+    def get_media_type(self) -> None:
         if self.check_private_profile():
             return
 
@@ -607,7 +625,6 @@ class HikerCLI:
         sys.stdout.flush()
 
         if counter > 0:
-
             if self.writeFile:
                 file_name = self.output_dir + "/" + self.target + "_mediatype.txt"
                 file = open(file_name, "w")
@@ -637,14 +654,14 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_people_who_commented(self):
+    def get_people_who_commented(self) -> None:
         if self.check_private_profile():
             return
 
         pc.printout("Searching for users who commented...\n")
 
         data = self.__get_feed__()
-        users = []
+        users: list[dict[str, str | int]] = []
 
         for post in data:
             comments = self.__get_comments__(post["id"])
@@ -660,7 +677,7 @@ class HikerCLI:
                 else:
                     for user in users:
                         if user["id"] == comment["user"]["pk"]:
-                            user["counter"] += 1
+                            user["counter"] += 1  # type:ignore[operator]
                             break
 
         if len(users) > 0:
@@ -685,9 +702,8 @@ class HikerCLI:
                 file_name = (
                     self.output_dir + "/" + self.target + "_users_who_commented.txt"
                 )
-                file = open(file_name, "w")
-                file.write(str(t))
-                file.close()
+                with open(file_name, "w") as file:
+                    file.write(str(t))
 
             if self.jsonDump:
                 json_data["users_who_commented"] = ssort
@@ -699,7 +715,7 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_people_who_tagged(self):
+    def get_people_who_tagged(self) -> None:
         if self.check_private_profile():
             return
 
@@ -717,13 +733,13 @@ class HikerCLI:
 
         if len(posts) > 0:
             pc.printout(f"\nWoohoo! We found {len(posts)} medias\n", pc.GREEN)
-            users = {}
+            users: dict[str, dict[str, str | int]] = {}
 
             for post in posts:
                 tag = post["user"]
                 pk = tag["pk"]
                 if pk in users:
-                    users[pk]["counter"] += 1
+                    users[pk]["counter"] += 1  # type:ignore[operator]
                     continue
                 users[pk] = {
                     "id": pk,
@@ -732,8 +748,10 @@ class HikerCLI:
                     "counter": 1,
                 }
 
-            users = users.values()
-            ssort = sorted(users, key=lambda value: value["counter"], reverse=True)
+            users_values = users.values()
+            ssort = sorted(
+                users_values, key=lambda value: value["counter"], reverse=True
+            )
             t = PrettyTable()
             t.field_names = ["Medias", "ID", "Username", "Full Name"]
             t.align["Medias"] = "l"
@@ -764,12 +782,12 @@ class HikerCLI:
         else:
             pc.printout("\nSorry! No results found :-(\n", pc.RED)
 
-    def get_photo_description(self):
+    def get_photo_description(self) -> None:
         if self.check_private_profile():
             return
         pc.printout("Instagram has disabled this functionality.\n", pc.RED)
 
-    def get_user_photo(self):
+    def get_user_photo(self) -> None:
         if self.check_private_profile():
             return
 
@@ -819,7 +837,7 @@ class HikerCLI:
             pc.GREEN,
         )
 
-    def get_user_propic(self):
+    def get_user_propic(self) -> None:
         data = self.user
         if "hd_profile_pic_url_info" in data:
             url = data["hd_profile_pic_url_info"]["url"]
@@ -836,7 +854,7 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_user_stories(self):
+    def get_user_stories(self) -> None:
         if self.check_private_profile():
             return
 
@@ -865,7 +883,7 @@ class HikerCLI:
         else:
             pc.printout("\nSorry! No results found :-(\n", pc.RED)
 
-    def get_people_tagged_by_user(self):
+    def get_people_tagged_by_user(self) -> None:
         pc.printout("Searching for users tagged by target...\n")
 
         pks = []
@@ -935,7 +953,12 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def get_user(self, username):
+    def get_user(self, username: str) -> dict[str, Any]:
+        """
+
+        :param username:
+        :return:
+        """
         data = self.api.user_by_username_v2(username)
         if "error" in data:
             pc.printout(
@@ -949,15 +972,14 @@ class HikerCLI:
                 pc.RED,
             )
             exit(2)
-        user = data["user"]
+        user: dict[str, Any] = data["user"]
         if self.writeFile:
             file_name = self.output_dir + "/" + self.target + "_user_id.txt"
-            file = open(file_name, "w")
-            file.write(str(user["pk"]))
-            file.close()
+            with open(file_name, "w") as file:
+                file.write(str(user["pk"]))
         return user
 
-    def set_write_file(self, flag):
+    def set_write_file(self, flag: bool) -> None:
         if flag:
             pc.printout("Write to file: ")
             pc.printout("enabled", pc.GREEN)
@@ -969,7 +991,7 @@ class HikerCLI:
 
         self.writeFile = flag
 
-    def set_json_dump(self, flag):
+    def set_json_dump(self, flag: bool) -> None:
         if flag:
             pc.printout("Export to JSON: ")
             pc.printout("enabled", pc.GREEN)
@@ -981,7 +1003,7 @@ class HikerCLI:
 
         self.jsonDump = flag
 
-    def to_json(self, python_object):
+    def to_json(self, python_object: Any) -> dict[str, str]:
         if isinstance(python_object, bytes):
             return {
                 "__class__": "bytes",
@@ -989,12 +1011,16 @@ class HikerCLI:
             }
         raise TypeError(repr(python_object) + " is not JSON serializable")
 
-    def from_json(self, json_object):
+    def from_json(self, json_object: dict[str, str]) -> bytes | dict[str, str]:
         if "__class__" in json_object and json_object["__class__"] == "bytes":
             return codecs.decode(json_object["__value__"].encode(), "base64")
         return json_object
 
-    def check_private_profile(self):
+    def check_private_profile(self) -> bool:
+        """
+
+        :return:
+        """
         if self.is_private:
             pc.printout(
                 "Impossible to execute command: user has private profile\n", pc.RED
@@ -1003,20 +1029,40 @@ class HikerCLI:
         return False
 
     def get_contact_info(
-        self, func, from_key, to_key, json_key, file_name, title, field, help_text
-    ):
+        self,
+        func: Callable[[str, str | None], dict[str, str | dict[str, list[Any]]]],
+        from_key: str,
+        to_key: str,
+        json_key: str,
+        file_name: str,
+        title: str,
+        field: str,
+        help_text: str,
+    ) -> None:
+        """
+
+        :param func:
+        :param from_key:
+        :param to_key:
+        :param json_key:
+        :param file_name:
+        :param title:
+        :param field:
+        :param help_text:
+        :return:
+        """
         if self.check_private_profile():
             return
 
-        items = []
+        items: list[dict[str, str]] = []
         pc.printout(f"{help_text}... this can take a few minutes\n")
 
         next_page_id = ""
         while True:
             pc.printout("@", pc.CYAN)
-            result = func(self.target_id, page_id=next_page_id)
-            items.extend(result.get("response", {}).get("users", []))
-            next_page_id = result.get("next_page_id")
+            result = func(self.target_id, page_id=next_page_id)  # type:ignore[call-arg,arg-type]
+            items.extend(result.get("response", {}).get("users", []))  # type:ignore[union-attr]
+            next_page_id = result.get("next_page_id", None)  # type:ignore[assignment]
             if not next_page_id:
                 break
 
@@ -1025,13 +1071,13 @@ class HikerCLI:
         pc.printout(
             f"Do you want to get all {title} (for {len(items)} users)? y/n: ", pc.YELLOW
         )
-        value = input()
-        if value.lower() in ["y", "yes"]:
+        value: str | int = input()
+        if value.lower() in ["y", "yes"]:  # type:ignore[union-attr]
             value = len(items)
         elif value == "":
             print("\n")
             return
-        elif value.lower() in ["n", "no"]:
+        elif value.lower() in ["n", "no"]:  # type:ignore[union-attr]
             while True:
                 try:
                     pc.printout(f"How many {title} do you want to get? ", pc.YELLOW)
@@ -1087,7 +1133,7 @@ class HikerCLI:
         else:
             pc.printout("\nSorry! No results found :-(\n", pc.RED)
 
-    def get_fwersemail(self):
+    def get_fwersemail(self) -> None:
         return self.get_contact_info(
             self.api.user_followers_v2,
             from_key="public_email",
@@ -1099,7 +1145,7 @@ class HikerCLI:
             help_text="Searching for emails of target followers",
         )
 
-    def get_fwingsemail(self):
+    def get_fwingsemail(self) -> None:
         return self.get_contact_info(
             self.api.user_following_v2,
             from_key="public_email",
@@ -1111,7 +1157,7 @@ class HikerCLI:
             help_text="Searching for emails of users followed by target",
         )
 
-    def get_fwersnumber(self):
+    def get_fwersnumber(self) -> None:
         return self.get_contact_info(
             self.api.user_followers_v2,
             from_key="contact_phone_number",
@@ -1123,7 +1169,7 @@ class HikerCLI:
             help_text="Searching for phone numbers of users followers",
         )
 
-    def get_fwingsnumber(self):
+    def get_fwingsnumber(self) -> None:
         return self.get_contact_info(
             self.api.user_following_v2,
             from_key="contact_phone_number",
@@ -1135,14 +1181,14 @@ class HikerCLI:
             help_text="Searching for phone numbers of users followed by target",
         )
 
-    def get_comments(self):
+    def get_comments(self) -> None:
         if self.check_private_profile():
             return
 
         pc.printout("Searching for users who commented...\n")
 
         data = self.__get_feed__()
-        users = []
+        users: list[dict[str, str | int]] = []
 
         for post in data:
             comments = self.__get_comments__(post["id"])
@@ -1182,9 +1228,8 @@ class HikerCLI:
                 file_name = (
                     self.output_dir + "/" + self.target + "_users_who_commented.txt"
                 )
-                file = open(file_name, "w")
-                file.write(str(t))
-                file.close()
+                with open(file_name, "w") as file:
+                    file.write(str(t))
 
             if self.jsonDump:
                 json_data = {"users_who_commented": ssort}
@@ -1196,5 +1241,5 @@ class HikerCLI:
         else:
             pc.printout("Sorry! No results found :-(\n", pc.RED)
 
-    def clear_cache(self):
+    def clear_cache(self) -> None:
         pc.printout("Cache is already empty.\n", pc.GREEN)
