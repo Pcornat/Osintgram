@@ -66,6 +66,8 @@ module = [
     "hikerapi",
     "prettytable",
     "gnureadline",
-    "pyreadline"
+    "pyreadline",
+    "instagram_private_api",
+    "httpx"
 ]
 ignore_missing_imports = true
