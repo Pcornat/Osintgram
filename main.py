@@ -1,38 +1,51 @@
 #!/usr/bin/env python3
-import os
-import sys
-import signal
 import argparse
+import signal
+import sys
+from types import FrameType
+from typing import Any, Callable
+
+from hikerapi import __version__ as hk
 
 from src import artwork, config
 from src import printcolors as pc
-from src.hikercli import HikerCLI, hk
+from src.hikercli import HikerCLI
 from src.Osintgram import Osintgram
 
 is_windows = False
 
 try:
-    import gnureadline  
-except: 
+    import gnureadline
+except Exception:
     is_windows = True
     import pyreadline
 
 
-def printlogo():
+def printlogo() -> None:
+    """
+    Print logo
+    """
     pc.printout(artwork.ascii_art, pc.YELLOW)
     pc.printout("\nVersion 1.1 - Developed by Giuseppe Criscione", pc.YELLOW)
     pc.printout(
         f"\nHikerAPI {hk.__version__} https://hikerapi.com/help/about\n\n", pc.YELLOW
     )
     pc.printout("Type 'list' to show all allowed commands\n")
-    pc.printout("Type 'FILE=y' to save results to files like '<target username>_<command>.txt (default is disabled)'\n")
+    pc.printout(
+        "Type 'FILE=y' to save results to files like '<target username>_<command>.txt (default is disabled)'\n"
+    )
     pc.printout("Type 'FILE=n' to disable saving to files'\n")
-    pc.printout("Type 'JSON=y' to export results to a JSON files like '<target username>_<command>.json (default is "
-                "disabled)'\n")
+    pc.printout(
+        "Type 'JSON=y' to export results to a JSON files like '<target username>_<command>.json (default is "
+        "disabled)'\n"
+    )
     pc.printout("Type 'JSON=n' to disable exporting to files'\n")
 
 
-def cmdlist():
+def cmdlist() -> None:
+    """
+    Command list
+    """
     pc.printout("FILE=y/n\t")
     print("Enable/disable output in a '<target username>_<command>.txt' file'")
     pc.printout("JSON=y/n\t")
@@ -58,7 +71,7 @@ def cmdlist():
     pc.printout("fwersnumber\t")
     print("Get phone number of target followers")
     pc.printout("fwingsnumber\t")
-    print("Get phone number of users followed by target")    
+    print("Get phone number of users followed by target")
     pc.printout("hashtags\t")
     print("Get hashtags used by target")
     pc.printout("info\t\t")
@@ -85,12 +98,26 @@ def cmdlist():
     print("Get a list of user who tagged target")
 
 
-def signal_handler(sig, frame):
+def signal_handler(sig: int, frame: FrameType | None) -> Any:
+    """
+
+    :param sig:
+    :param frame:
+    """
     pc.printout("\nGoodbye!\n", pc.RED)
     sys.exit(0)
 
 
-def completer(text, state):
+def completer(
+    text: str, state: int, commands: dict[str, Callable[[HikerCLI | None], None]]
+) -> str | None:
+    """
+
+    :param text:
+    :param state:
+    :param commands:
+    :return:
+    """
     options = [i for i in commands if i.startswith(text)]
     if state < len(options):
         return options[state]
@@ -98,112 +125,131 @@ def completer(text, state):
         return None
 
 
-def _quit():
+def _quit() -> None:
     pc.printout("Goodbye!\n", pc.RED)
     sys.exit(0)
 
 
-signal.signal(signal.SIGINT, signal_handler)
-if is_windows:
-    pyreadline.Readline().parse_and_bind("tab: complete")
-    pyreadline.Readline().set_completer(completer)
-else:
-    gnureadline.parse_and_bind("tab: complete")
-    gnureadline.set_completer(completer)
-
-parser = argparse.ArgumentParser(description='Osintgram is a OSINT tool on Instagram. It offers an interactive shell '
-                                             'to perform analysis on Instagram account of any users by its nickname ')
-parser.add_argument('id', type=str,  # var = id
-                    help='username')
-parser.add_argument('-C','--cookies', help='clear\'s previous cookies', action="store_true")
-parser.add_argument('-j', '--json', help='save commands output as JSON file', action='store_true')
-parser.add_argument('-f', '--file', help='save output in a file', action='store_true')
-parser.add_argument('-c', '--command', help='run in single command mode & execute provided command', action='store')
-parser.add_argument('-o', '--output', help='where to store photos', action='store')
-
-args = parser.parse_args()
-
-
-if config.getHikerToken():
-    api = HikerCLI(args.id, args.file, args.json, args.command, args.output, args.cookies)
-else:
-    api = Osintgram(args.id, args.file, args.json, args.command, args.output, args.cookies)
-
-
-commands = {
-    'list':             cmdlist,
-    'help':             cmdlist,
-    'quit':             _quit,
-    'exit':             _quit,
-    'addrs':            api.get_addrs,
-    'cache':            api.clear_cache,
-    'captions':         api.get_captions,
-    "commentdata":      api.get_comment_data,
-    'comments':         api.get_total_comments,
-    'followers':        api.get_followers,
-    'followings':       api.get_followings,
-    'fwersemail':       api.get_fwersemail,
-    'fwingsemail':      api.get_fwingsemail,
-    'fwersnumber':      api.get_fwersnumber,
-    'fwingsnumber':     api.get_fwingsnumber,
-    'hashtags':         api.get_hashtags,
-    'info':             api.get_user_info,
-    'likes':            api.get_total_likes,
-    'mediatype':        api.get_media_type,
-    'photodes':         api.get_photo_description,
-    'photos':           api.get_user_photo,
-    'propic':           api.get_user_propic,
-    'stories':          api.get_user_stories,
-    'tagged':           api.get_people_tagged_by_user,
-    'target':           api.change_target,
-    'wcommented':       api.get_people_who_commented,
-    'wtagged':          api.get_people_who_tagged
-}
-
-
-signal.signal(signal.SIGINT, signal_handler)
-if is_windows:
-    pyreadline.Readline().parse_and_bind("tab: complete")
-    pyreadline.Readline().set_completer(completer)
-else:
-    gnureadline.parse_and_bind("tab: complete")
-    gnureadline.set_completer(completer)
-
-if not args.command:
-    printlogo()
-
-
-while True:
-    if args.command:
-        cmd = args.command
-        _cmd = commands.get(args.command)
+def main() -> None:
+    """
+    Main function
+    """
+    signal.signal(signal.SIGINT, signal_handler)
+    if is_windows:
+        pyreadline.Readline().parse_and_bind("tab: complete")
+        pyreadline.Readline().set_completer(completer)
     else:
-        signal.signal(signal.SIGINT, signal_handler)
-        if is_windows:
-            pyreadline.Readline().parse_and_bind("tab: complete")
-            pyreadline.Readline().set_completer(completer)
+        gnureadline.parse_and_bind("tab: complete")
+        gnureadline.set_completer(completer)
+
+    parser = argparse.ArgumentParser(
+        description="Osintgram is a OSINT tool on Instagram. It offers an interactive shell "
+        "to perform analysis on Instagram account of any users by its nickname "
+    )
+    parser.add_argument(
+        "id",
+        type=str,  # var = id
+        help="username",
+    )
+    parser.add_argument(
+        "-C", "--cookies", help="clear's previous cookies", action="store_true"
+    )
+    parser.add_argument(
+        "-j", "--json", help="save commands output as JSON file", action="store_true"
+    )
+    parser.add_argument(
+        "-f", "--file", help="save output in a file", action="store_true"
+    )
+    parser.add_argument(
+        "-c",
+        "--command",
+        help="run in single command mode & execute provided command",
+        action="store",
+    )
+    parser.add_argument("-o", "--output", help="where to store photos", action="store")
+
+    args = parser.parse_args()
+
+    api = (
+        HikerCLI(args.id, args.file, args.json, args.command, args.output, args.cookies)
+        if config.get_hiker_token() is not None
+        else Osintgram(
+            args.id, args.file, args.json, args.command, args.output, args.cookies
+        )
+    )
+
+    commands = {
+        "list": cmdlist,
+        "help": cmdlist,
+        "quit": _quit,
+        "exit": _quit,
+        "addrs": api.get_addrs,
+        "cache": api.clear_cache,
+        "captions": api.get_captions,
+        "commentdata": api.get_comment_data,
+        "comments": api.get_total_comments,
+        "followers": api.get_followers,
+        "followings": api.get_followings,
+        "fwersemail": api.get_fwersemail,
+        "fwingsemail": api.get_fwingsemail,
+        "fwersnumber": api.get_fwersnumber,
+        "fwingsnumber": api.get_fwingsnumber,
+        "hashtags": api.get_hashtags,
+        "info": api.get_user_info,
+        "likes": api.get_total_likes,
+        "mediatype": api.get_media_type,
+        "photodes": api.get_photo_description,
+        "photos": api.get_user_photo,
+        "propic": api.get_user_propic,
+        "stories": api.get_user_stories,
+        "tagged": api.get_people_tagged_by_user,
+        "target": api.change_target,
+        "wcommented": api.get_people_who_commented,
+        "wtagged": api.get_people_who_tagged,
+    }
+
+    signal.signal(signal.SIGINT, signal_handler)
+    if is_windows:
+        pyreadline.Readline().parse_and_bind("tab: complete")
+        pyreadline.Readline().set_completer(completer)
+    else:
+        gnureadline.parse_and_bind("tab: complete")
+        gnureadline.set_completer(completer)
+
+    if not args.command:
+        printlogo()
+
+    while True:
+        if args.command:
+            cmd = args.command
+            _cmd = commands.get(args.command)
         else:
-            gnureadline.parse_and_bind("tab: complete")
-            gnureadline.set_completer(completer)
-        pc.printout("Run a command: ", pc.YELLOW)
-        cmd = input()
+            signal.signal(signal.SIGINT, signal_handler)
+            if is_windows:
+                pyreadline.Readline().parse_and_bind("tab: complete")
+                pyreadline.Readline().set_completer(completer)
+            else:
+                gnureadline.parse_and_bind("tab: complete")
+                gnureadline.set_completer(completer)
+            pc.printout("Run a command: ", pc.YELLOW)
+            cmd = input()
 
-        _cmd = commands.get(cmd)
+            _cmd = commands.get(cmd)
 
-    if _cmd:
-        _cmd()
-    elif cmd == "FILE=y":
-        api.set_write_file(True)
-    elif cmd == "FILE=n":
-        api.set_write_file(False)
-    elif cmd == "JSON=y":
-        api.set_json_dump(True)
-    elif cmd == "JSON=n":
-        api.set_json_dump(False)
-    elif cmd == "":
-        print("")
-    else:
-        pc.printout("Unknown command\n", pc.RED)
+        if _cmd:
+            _cmd()
+        elif cmd == "FILE=y":
+            api.set_write_file(True)
+        elif cmd == "FILE=n":
+            api.set_write_file(False)
+        elif cmd == "JSON=y":
+            api.set_json_dump(True)
+        elif cmd == "JSON=n":
+            api.set_json_dump(False)
+        elif cmd == "":
+            print("")
+        else:
+            pc.printout("Unknown command\n", pc.RED)
 
-    if args.command:
-        break
+        if args.command:
+            break
